@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { loginUser } from "../services/authService";
 import { useNavigate } from "react-router-dom";
 
@@ -11,52 +11,63 @@ function Login() {
   const [error, setError] = useState("");
   const [remember, setRemember] = useState(false);
 
-const handleLogin = async () => {
-  setError("");
+  // 🔐 Prevent access to login if already logged in
+  useEffect(() => {
+    const token =
+      localStorage.getItem("token") || sessionStorage.getItem("token");
 
-  if (!email || !password) {
-    setError("Please fill all fields");
-    return;
-  }
-
-  try {
-    const res = await loginUser({
-      email: email.trim(),
-      password: password.trim(),
-    });
-
-    console.log("LOGIN RESPONSE:", res);
-
-    // 🔥 Clear old data
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
-    sessionStorage.removeItem("token");
-    sessionStorage.removeItem("role");
-
-    // ✅ Store properly
-    if (res.token && res.role) {
-      if (remember) {
-        localStorage.setItem("token", res.token);
-        localStorage.setItem("role", res.role);
-      } else {
-        sessionStorage.setItem("token", res.token);
-        sessionStorage.setItem("role", res.role);
-      }
-
+    if (token) {
       navigate("/dashboard", { replace: true });
-    } else {
-      setError(res.message || "Login failed");
+    }
+  }, [navigate]);
+
+  const handleLogin = async () => {
+    setError("");
+
+    if (!email || !password) {
+      setError("Please fill all fields");
+      return;
     }
 
-  } catch (err) {
-    console.log(err);
-    setError(err.response?.data || "Invalid email or password");
-  }
-};
+    try {
+      const res = await loginUser({
+        email: email.trim(),
+        password: password.trim(),
+      });
+
+      console.log("LOGIN RESPONSE:", res);
+
+      // 🔥 Clear old auth data only
+      localStorage.removeItem("token");
+      localStorage.removeItem("role");
+      sessionStorage.removeItem("token");
+      sessionStorage.removeItem("role");
+
+      // ✅ Store token & role
+      if (res.token && res.role) {
+        if (remember) {
+          localStorage.setItem("token", res.token);
+          localStorage.setItem("role", res.role);
+        } else {
+          sessionStorage.setItem("token", res.token);
+          sessionStorage.setItem("role", res.role);
+        }
+
+        // 🔁 Replace history (no back to login)
+        navigate("/dashboard", { replace: true });
+      } else {
+        setError(res.message || "Login failed");
+      }
+
+    } catch (err) {
+      console.log(err);
+      setError(err.response?.data || "Invalid email or password");
+    }
+  };
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-r from-blue-500 to-purple-600">
-
+      
       <div className="bg-white p-8 rounded-2xl shadow-xl w-96">
 
         {/* 🏦 Logo */}
@@ -83,7 +94,7 @@ const handleLogin = async () => {
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        {/* 🔑 Password with toggle */}
+        {/* 🔑 Password */}
         <div className="relative">
           <input
             type={showPassword ? "text" : "password"}
@@ -118,13 +129,14 @@ const handleLogin = async () => {
 
         {/* 🔘 Login Button */}
         <button
+          type="button"
           className="w-full bg-blue-500 text-white py-3 rounded-lg hover:bg-blue-600 transition"
           onClick={handleLogin}
         >
           Login
         </button>
 
-        {/* 🔁 Register Link */}
+        {/* 🔁 Register */}
         <p className="text-center mt-4 text-gray-600">
           Don’t have an account?{" "}
           <span

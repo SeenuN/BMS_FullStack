@@ -1,16 +1,16 @@
-import UserDashboard from "./UserDashboard";
+import Layout from "../components/Layout";
 import AdminDashboard from "./AdminDashboard";
+import UserDashboard from "./UserDashboard";
 
 function Dashboard() {
-  const role = sessionStorage.getItem("role");
-  console.log("LOCAL:", localStorage.getItem("role"));
-  console.log("SESSION:", sessionStorage.getItem("role"));
-  console.log("Dashboard component loaded");
-  if (role === "ADMIN") {
-    return <AdminDashboard />;
-  }
+  const role =
+    localStorage.getItem("role") || sessionStorage.getItem("role");
 
-  return <UserDashboard />;
+  return (
+    <Layout>
+      {role === "ADMIN" ? <AdminDashboard /> : <UserDashboard />}
+    </Layout>
+  );
 }
 
 export default Dashboard;
