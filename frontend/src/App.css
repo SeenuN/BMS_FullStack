@@ -1,3 +1,7 @@
+body {
+  background: #0b1220;
+  color: #e5e7eb;
+}
 .counter {
   font-size: 16px;
   padding: 5px 10px;

@@ -8,6 +8,8 @@ import com.seenu.bankingsystem.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -42,7 +44,7 @@ public class UserController {
 
         if (passwordEncoder.matches(request.getPassword(), user.getPassword())) {
 
-            String token = jwtUtil.generateToken(user.getEmail());
+            String token = jwtUtil.generateToken(user.getEmail(), user.getRoleId());
             String role = (user.getRoleId() == 1) ? "ADMIN" : "USER";
 
             response.setToken(token);
@@ -52,5 +54,22 @@ public class UserController {
 
         response.setMessage("Invalid password");
         return response;
+    }
+
+
+    @GetMapping
+    public List<User> getAllUsers() {
+        return userService.getAllUsers();
+    }
+
+    @PutMapping("/{id}")
+    public User updateUser(@PathVariable Long id, @RequestBody User user) {
+        return userService.updateUser(id, user);
+    }
+
+    @DeleteMapping("/{id}")
+    public String deleteUser(@PathVariable Long id) {
+        userService.deleteUser(id);
+        return "User deleted successfully";
     }
 }

@@ -16,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.data.domain.*;
 
 import java.math.BigDecimal;
 
@@ -30,6 +31,12 @@ public class TransactionService {
 
     @Autowired
     private RateLimiterService rateLimiterService;
+
+    @Autowired
+    private NotificationService notificationService;
+
+    @Autowired
+    private AuditLogService auditLogService;
 
     @Transactional
     public String deposit(String accountNumber, BigDecimal amount){
@@ -59,6 +66,12 @@ public class TransactionService {
         txn.setDescription("Deposit");
 
         transactionRepository.save(txn);
+        notificationService.push(account.getUserId(),
+                "Deposit Successful",
+                "₹" + amount + " deposited to your account. Balance: ₹" + account.getBalance(),
+                "TRANSACTION");
+        auditLogService.log(username, "DEPOSIT", "TRANSACTION",
+                txn.getId(), "Deposited ₹" + amount, "", "SUCCESS");
 
         return "Deposit successful";
     }
@@ -93,6 +106,12 @@ public class TransactionService {
         txn.setDescription("Withdraw money");
 
         transactionRepository.save(txn);
+        notificationService.push(account.getUserId(),
+                "Withdrawal Successful",
+                "₹" + amount + " withdrawn. Balance: ₹" + account.getBalance(),
+                "TRANSACTION");
+        auditLogService.log(username, "WITHDRAW", "TRANSACTION",
+                txn.getId(), "Withdrew ₹" + amount, "", "SUCCESS");
 
         return "Withdraw successful";
     }
@@ -186,6 +205,17 @@ public class TransactionService {
 
         transactionRepository.save(creditTxn);
 
+        notificationService.push(sender.getUserId(),
+                "Transfer Sent",
+                "₹" + amount + " transferred to " + toAccountNumber,
+                "TRANSACTION");
+        notificationService.push(receiver.getUserId(),
+                "Money Received 💰",
+                "₹" + amount + " received from " + fromAccountNumber,
+                "TRANSACTION");
+        auditLogService.log(username, "TRANSFER", "TRANSACTION",
+                debitTxn.getId(), "Transferred ₹" + amount + " to " + toAccountNumber, "", "SUCCESS");
+
         return "Transfer successful";
     }
 
@@ -238,6 +268,10 @@ public class TransactionService {
         return statement;
     }
 
+    public Page<Transaction> getAllTransactions(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return transactionRepository.findAll(pageable);
+    }
 
 
 

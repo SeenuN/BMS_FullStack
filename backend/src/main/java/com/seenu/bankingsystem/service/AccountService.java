@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.List;
 
 @Service
 public class AccountService {
@@ -15,31 +16,98 @@ public class AccountService {
     @Autowired
     private AccountRepository accountRepository;
 
-    public Account createAccount(Long userId, String accountType){
+    @Autowired
+    private NotificationService notificationService;
 
+    @Autowired
+    private AuditLogService auditLogService;
+
+    public Account createAccount(Long userId, String accountType) {
         Account account = new Account();
-
         account.setUserId(userId);
         account.setAccountType(accountType);
         account.setBalance(BigDecimal.ZERO);
         account.setStatus("ACTIVE");
+        account.setAccountNumber(UUID.randomUUID().toString().substring(0, 12));
 
-        String accNumber = UUID.randomUUID().toString().substring(0,12);
-        account.setAccountNumber(accNumber);
+        Account saved = accountRepository.save(account);
 
-        return accountRepository.save(account);
+        notificationService.push(userId,
+                "Account Created",
+                "Your " + accountType + " account " + saved.getAccountNumber() + " is now active.",
+                "SYSTEM");
+
+        return saved;
     }
 
+    public BalanceResponse getBalance(String accountNumber) {
+        Account account = accountRepository
+                .findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new RuntimeException("Account not found"));
+        return new BalanceResponse(account.getAccountNumber(), account.getBalance());
+    }
 
-    public BalanceResponse getBalance(String accountNumber){
+    public List<Account> getAllAccounts() {
+        return accountRepository.findAll();
+    }
 
+    /** Freeze an account — no transactions allowed while FROZEN. */
+    public Account freezeAccount(String accountNumber, String adminUsername) {
         Account account = accountRepository
                 .findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new RuntimeException("Account not found"));
 
-        return new BalanceResponse(
-                account.getAccountNumber(),
-                account.getBalance()
-        );
+        account.setStatus("FROZEN");
+        Account saved = accountRepository.save(account);
+
+        notificationService.push(account.getUserId(),
+                "Account Frozen ⚠️",
+                "Your account " + accountNumber + " has been frozen by admin.",
+                "SECURITY");
+
+        auditLogService.log(adminUsername, "ACCOUNT_FREEZE", "ACCOUNT",
+                account.getId(), "Froze account " + accountNumber, "", "SUCCESS");
+
+        return saved;
+    }
+
+    /** Unfreeze a previously frozen account. */
+    public Account unfreezeAccount(String accountNumber, String adminUsername) {
+        Account account = accountRepository
+                .findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new RuntimeException("Account not found"));
+
+        account.setStatus("ACTIVE");
+        Account saved = accountRepository.save(account);
+
+        notificationService.push(account.getUserId(),
+                "Account Unfrozen ✅",
+                "Your account " + accountNumber + " has been reactivated.",
+                "SECURITY");
+
+        auditLogService.log(adminUsername, "ACCOUNT_UNFREEZE", "ACCOUNT",
+                account.getId(), "Unfroze account " + accountNumber, "", "SUCCESS");
+
+        return saved;
+    }
+
+    /** Close an account permanently. */
+    public Account closeAccount(String accountNumber, String adminUsername) {
+        Account account = accountRepository
+                .findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new RuntimeException("Account not found"));
+
+        account.setStatus("CLOSED");
+        Account saved = accountRepository.save(account);
+
+        notificationService.push(account.getUserId(),
+                "Account Closed",
+                "Your account " + accountNumber + " has been permanently closed.",
+                "SYSTEM");
+
+        auditLogService.log(adminUsername, "ACCOUNT_CLOSE", "ACCOUNT",
+                account.getId(), "Closed account " + accountNumber, "", "SUCCESS");
+
+        return saved;
     }
 }

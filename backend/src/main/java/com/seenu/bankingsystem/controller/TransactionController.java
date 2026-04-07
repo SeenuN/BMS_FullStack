@@ -1,10 +1,13 @@
 package com.seenu.bankingsystem.controller;
 
+
+import com.seenu.bankingsystem.entity.Transaction;
 import com.seenu.bankingsystem.dto.StatementResponse;
 import com.seenu.bankingsystem.service.TransactionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.data.domain.*;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -53,6 +56,16 @@ public class TransactionController {
             @RequestParam int size
     ){
         return transactionService.getStatement(accountNumber, page, size);
+    }
+
+
+
+    @GetMapping
+    public Page<Transaction> getAllTransactions(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size
+    ) {
+        return transactionService.getAllTransactions(page, size);
     }
 
 
