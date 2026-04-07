@@ -159,11 +159,10 @@ function AuditLogs() {
             <button
               key={p}
               onClick={() => setPage(p)}
-              className={`px-3 py-1.5 rounded transition-colors ${
-                page === p
+              className={`px-3 py-1.5 rounded transition-colors ${page === p
                   ? "bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600"
                   : "hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 border border-transparent"
-              }`}
+                }`}
             >
               {p}
             </button>

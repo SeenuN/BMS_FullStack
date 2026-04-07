@@ -1,5 +1,6 @@
 package com.seenu.bankingsystem.controller;
 
+import com.seenu.bankingsystem.dto.AccountResponse;
 import com.seenu.bankingsystem.entity.Account;
 import com.seenu.bankingsystem.service.AccountService;
 import com.seenu.bankingsystem.dto.BalanceResponse;
@@ -25,7 +26,7 @@ public class AccountController {
 
 
     @GetMapping
-    public List<Account> getAllAccounts() {
+    public List<AccountResponse> getAllAccounts() {
         return accountService.getAllAccounts();
     }
 

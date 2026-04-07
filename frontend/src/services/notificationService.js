@@ -1,3 +1,5 @@
+import API from "./api";
+
 export const getNotifications = async (userId) => {
   const res = await API.get(`/notifications/user/${userId}`);
   return res.data;

@@ -9,6 +9,7 @@ import com.seenu.bankingsystem.dto.StatementResponse;
 import com.seenu.bankingsystem.repository.AccountRepository;
 import com.seenu.bankingsystem.repository.TransactionRepository;
 import com.seenu.bankingsystem.security.RateLimiterService;
+import com.seenu.bankingsystem.util.RequestUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,8 +71,10 @@ public class TransactionService {
                 "Deposit Successful",
                 "₹" + amount + " deposited to your account. Balance: ₹" + account.getBalance(),
                 "TRANSACTION");
+        String ip = RequestUtil.getClientIp();
+
         auditLogService.log(username, "DEPOSIT", "TRANSACTION",
-                txn.getId(), "Deposited ₹" + amount, "", "SUCCESS");
+                txn.getId(), "Deposited ₹" + amount, ip, "SUCCESS");
 
         return "Deposit successful";
     }
@@ -110,8 +113,9 @@ public class TransactionService {
                 "Withdrawal Successful",
                 "₹" + amount + " withdrawn. Balance: ₹" + account.getBalance(),
                 "TRANSACTION");
+        String ip = RequestUtil.getClientIp();
         auditLogService.log(username, "WITHDRAW", "TRANSACTION",
-                txn.getId(), "Withdrew ₹" + amount, "", "SUCCESS");
+                txn.getId(), "Withdrew ₹" + amount, ip, "SUCCESS");
 
         return "Withdraw successful";
     }
@@ -213,8 +217,9 @@ public class TransactionService {
                 "Money Received 💰",
                 "₹" + amount + " received from " + fromAccountNumber,
                 "TRANSACTION");
+        String ip = RequestUtil.getClientIp();
         auditLogService.log(username, "TRANSFER", "TRANSACTION",
-                debitTxn.getId(), "Transferred ₹" + amount + " to " + toAccountNumber, "", "SUCCESS");
+                debitTxn.getId(), "Transferred ₹" + amount + " to " + toAccountNumber, ip, "SUCCESS");
 
         return "Transfer successful";
     }

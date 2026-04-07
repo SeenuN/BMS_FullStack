@@ -62,21 +62,31 @@ function Transactions() {
     let dep = 0;
     let wit = 0;
     txns.forEach(tx => {
-       const isCredit = tx.transactionType?.includes('CREDIT') || tx.transactionType?.includes('DEPOSIT') || tx.amount > 0;
+       const type = (tx.transactionType || "").toUpperCase();
+       const isCredit = type.includes('CREDIT') || type.includes('DEPOSIT');
        if (isCredit) dep += Math.abs(tx.amount || 0);
        else wit += Math.abs(tx.amount || 0);
     });
     setStats({ deposits: dep, withdrawals: wit, net: dep - wit });
   };
 
-  const calculatePagesArray = () => {
-    let pages = [];
-    for (let i = 1; i <= totalPages; i++) {
-      pages.push(i);
+  const getPaginationGroup = () => {
+    let p = [];
+    if (totalPages <= 5) {
+      for (let i = 1; i <= totalPages; i++) {
+        p.push(i);
+      }
+    } else {
+      if (page <= 3) {
+        p = [1, 2, 3, 4, '...', totalPages];
+      } else if (page >= totalPages - 2) {
+        p = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+      } else {
+        p = [1, '...', page - 1, page, page + 1, '...', totalPages];
+      }
     }
-    return pages;
+    return p;
   };
-
   return (
     <Layout>
       <div className="mb-6">
@@ -184,7 +194,8 @@ function Transactions() {
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
             {transactions.length > 0 ? (
               transactions.map((txn) => {
-                const isCredit = txn.transactionType?.includes('CREDIT') || txn.transactionType?.includes('DEPOSIT') || txn.amount > 0;
+                const type = (txn.transactionType || "").toUpperCase();
+                const isCredit = type.includes('CREDIT') || type.includes('DEPOSIT');
                 
                 return (
                 <tr key={txn.id} className="hover:bg-gray-50 dark:hover:bg-[#1e293b] transition-colors">
@@ -230,18 +241,22 @@ function Transactions() {
             Previous
           </button> 
           
-          {calculatePagesArray().map(p => (
-            <button 
-              key={p}
-              onClick={() => setPage(p)}
-              className={`px-3 py-1.5 rounded transition-colors ${
-                page === p 
-                  ? "bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600" 
-                  : "hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 border border-transparent"
-              }`}
-            >
-              {p}
-            </button>
+          {getPaginationGroup().map((p, index) => (
+            p === '...' ? (
+              <span key={`ellipsis-${index}`} className="px-2 py-1">...</span>
+            ) : (
+              <button 
+                key={p}
+                onClick={() => setPage(p)}
+                className={`px-3 py-1.5 rounded transition-colors ${
+                  page === p 
+                    ? "bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600" 
+                    : "hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 border border-transparent"
+                }`}
+              >
+                {p}
+              </button>
+            )
           ))}
           
           <button 

@@ -10,6 +10,29 @@ import {
 function Users() {
   const [users, setUsers] = useState([]);
   const [page, setPage] = useState(1);
+  const size = 10;
+  
+  const totalPages = Math.ceil(users.length / size) || 1;
+  const currentUsers = users.slice((page - 1) * size, page * size);
+
+  const getPaginationGroup = () => {
+    let p = [];
+    if (totalPages <= 5) {
+      for (let i = 1; i <= totalPages; i++) {
+        p.push(i);
+      }
+    } else {
+      if (page <= 3) {
+        p = [1, 2, 3, 4, '...', totalPages];
+      } else if (page >= totalPages - 2) {
+        p = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+      } else {
+        p = [1, '...', page - 1, page, page + 1, '...', totalPages];
+      }
+    }
+    return p;
+  };
+
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -186,8 +209,8 @@ function Users() {
           </thead>
 
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50 text-gray-700 dark:text-gray-300">
-            {users.length > 0 ? (
-              users.map((u) => (
+            {currentUsers.length > 0 ? (
+              currentUsers.map((u) => (
                 <tr key={u.id} className="hover:bg-gray-50 dark:hover:bg-[#1e293b] transition-colors">
                   <td className="py-3 px-4">{`U${String(u.id).padStart(3, '0')}`}</td>
                   <td className="py-3 px-4 font-medium">{u.name}</td>
@@ -231,36 +254,27 @@ function Users() {
             Previous
           </button> 
           
-          {[1, 2, 3].map(p => (
-            <button 
-              key={p}
-              onClick={() => setPage(p)}
-              className={`px-3 py-1.5 rounded transition-colors ${
-                page === p 
-                  ? "bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600" 
-                  : "hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 border border-transparent"
-              }`}
-            >
-              {p}
-            </button>
+          {getPaginationGroup().map((p, index) => (
+            p === '...' ? (
+              <span key={`ellipsis-${index}`} className="px-2 py-1">...</span>
+            ) : (
+              <button 
+                key={p}
+                onClick={() => setPage(p)}
+                className={`px-3 py-1.5 rounded transition-colors ${
+                  page === p 
+                    ? "bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600" 
+                    : "hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 border border-transparent"
+                }`}
+              >
+                {p}
+              </button>
+            )
           ))}
           
-          <span className="px-2 py-1">...</span> 
-          
           <button 
-            onClick={() => setPage(10)}
-            className={`px-3 py-1.5 rounded transition-colors ${
-              page === 10
-                ? "bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600" 
-                : "hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 border border-transparent"
-            }`}
-          >
-            10
-          </button>
-          
-          <button 
-            disabled={page === 10}
-            onClick={() => setPage(p => Math.min(10, p + 1))}
+            disabled={page === totalPages}
+            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
             className="px-3 py-1 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 transition-colors ml-2"
           >
             Next

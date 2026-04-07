@@ -15,6 +15,28 @@ function AdminDashboard() {
   const [recentUsers, setRecentUsers] = useState([]);
   const [typeDistribution, setTypeDistribution] = useState({ dep: 33, wit: 33, trans: 34 });
   const [trendData, setTrendData] = useState([10, 20, 15, 30, 20, 40, 25]);
+  const [recentTxnsPage, setRecentTxnsPage] = useState(1);
+  const recentTxnsSize = 5;
+  const recentTxnsTotalPages = Math.ceil(recentTxns.length / recentTxnsSize) || 1;
+  const currentRecentTxns = recentTxns.slice((recentTxnsPage - 1) * recentTxnsSize, recentTxnsPage * recentTxnsSize);
+
+  const getRecentTxnsPaginationGroup = () => {
+    let p = [];
+    if (recentTxnsTotalPages <= 5) {
+      for (let i = 1; i <= recentTxnsTotalPages; i++) {
+        p.push(i);
+      }
+    } else {
+      if (recentTxnsPage <= 3) {
+        p = [1, 2, 3, 4, '...', recentTxnsTotalPages];
+      } else if (recentTxnsPage >= recentTxnsTotalPages - 2) {
+        p = [1, '...', recentTxnsTotalPages - 3, recentTxnsTotalPages - 2, recentTxnsTotalPages - 1, recentTxnsTotalPages];
+      } else {
+        p = [1, '...', recentTxnsPage - 1, recentTxnsPage, recentTxnsPage + 1, '...', recentTxnsTotalPages];
+      }
+    }
+    return p;
+  };
 
   useEffect(() => {
     const fetchKPIs = async () => {
@@ -33,14 +55,14 @@ function AdminDashboard() {
         const tCount = txnsData?.totalElements || tArr.length;
 
         setStats({
-          customers: uArr.length,
-          accounts: aArr.length,
+          customers: usersData?.totalElements || uArr.length,
+          accounts: accountsData?.totalElements || aArr.length,
           balance: totalBal,
-          transactions: tCount
+          transactions: txnsData?.totalElements || tArr.length
         });
 
-        setRecentTxns(tArr.slice(0, 5));
-        setRecentUsers(uArr.slice(-3).reverse()); 
+        setRecentTxns(tArr);
+        setRecentUsers(uArr.slice(-3).reverse());  
 
         let dep = 0, wit = 0, trans = 0;
         tArr.forEach(tx => {
@@ -185,8 +207,9 @@ function AdminDashboard() {
               </tr>
             </thead>
             <tbody className="text-gray-700 dark:text-gray-300">
-              {recentTxns.length > 0 ? recentTxns.map((tx) => {
-                const isCredit = tx.transactionType?.includes('CREDIT') || tx.transactionType?.includes('DEPOSIT') || tx.amount > 0;
+              {currentRecentTxns.length > 0 ? currentRecentTxns.map((tx) => {
+                const type = (tx.transactionType || "").toUpperCase();
+                const isCredit = type.includes('CREDIT') || type.includes('DEPOSIT');
                 return (
                   <tr key={tx.id} className="border-b border-gray-100 dark:border-gray-700/50 hover:bg-gray-50 dark:hover:bg-[#1e293b] transition-colors">
                     <td className="py-3 px-4">{tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : "-"}</td>
@@ -214,13 +237,39 @@ function AdminDashboard() {
           </table>
           
           <div className="flex justify-end items-center p-4 text-xs font-medium text-gray-500 dark:text-gray-400 gap-1 bg-gray-50 dark:bg-transparent border-t border-gray-100 dark:border-gray-700/50 transition-colors">
-            <button className="px-3 py-1.5 hover:text-gray-900 dark:hover:text-white transition-colors border border-transparent">Previous</button> 
-            <button className="bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600 px-3 py-1.5 rounded hover:bg-teal-100 dark:hover:bg-gray-700 transition-colors">1</button> 
-            <button className="px-3 py-1.5 hover:bg-gray-200 dark:hover:bg-gray-800 rounded transition-colors border border-transparent">2</button> 
-            <button className="px-3 py-1.5 hover:bg-gray-200 dark:hover:bg-gray-800 rounded transition-colors border border-transparent">3</button> 
-            <span className="px-2 py-1.5">...</span> 
-            <button className="px-3 py-1.5 hover:bg-gray-200 dark:hover:bg-gray-800 rounded transition-colors border border-transparent">10</button> 
-            <button className="px-3 py-1.5 hover:text-gray-900 dark:hover:text-white transition-colors border border-transparent">Next</button>
+            <button 
+              disabled={recentTxnsPage === 1}
+              onClick={() => setRecentTxnsPage(p => Math.max(1, p - 1))}
+              className="px-3 py-1.5 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 transition-colors border border-transparent"
+            >
+              Previous
+            </button> 
+            
+            {getRecentTxnsPaginationGroup().map((p, index) => (
+              p === '...' ? (
+                <span key={`ellipsis-${index}`} className="px-2 py-1">...</span>
+              ) : (
+                <button 
+                  key={p}
+                  onClick={() => setRecentTxnsPage(p)}
+                  className={`px-3 py-1.5 rounded transition-colors ${
+                    recentTxnsPage === p 
+                      ? "bg-teal-50 dark:bg-gray-800 text-teal-600 dark:text-white border border-teal-200 dark:border-gray-600" 
+                      : "hover:bg-gray-200 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 border border-transparent"
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            ))}
+            
+            <button 
+              disabled={recentTxnsPage === recentTxnsTotalPages}
+              onClick={() => setRecentTxnsPage(p => Math.min(recentTxnsTotalPages, p + 1))}
+              className="px-3 py-1.5 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 transition-colors border border-transparent"
+            >
+              Next
+            </button>
           </div>
         </div>
 

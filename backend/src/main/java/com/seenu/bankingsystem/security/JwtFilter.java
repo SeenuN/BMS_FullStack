@@ -26,6 +26,8 @@ public class JwtFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        String ipAddress = getClientIp(request);
+        request.setAttribute("clientIp", ipAddress);
 
         String path = request.getServletPath();
         // ✅ Skip login & register endpoints
@@ -67,5 +69,16 @@ public class JwtFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+
+    private String getClientIp(HttpServletRequest request) {
+        String xfHeader = request.getHeader("X-Forwarded-For");
+
+        if (xfHeader == null || xfHeader.isEmpty()) {
+            return request.getRemoteAddr();
+        }
+
+        return xfHeader.split(",")[0]; // real client IP
     }
 }

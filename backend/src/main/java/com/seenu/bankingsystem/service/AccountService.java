@@ -1,5 +1,6 @@
 package com.seenu.bankingsystem.service;
 
+import com.seenu.bankingsystem.dto.AccountResponse;
 import com.seenu.bankingsystem.entity.Account;
 import com.seenu.bankingsystem.dto.BalanceResponse;
 import com.seenu.bankingsystem.repository.AccountRepository;
@@ -28,6 +29,7 @@ public class AccountService {
         account.setAccountType(accountType);
         account.setBalance(BigDecimal.ZERO);
         account.setStatus("ACTIVE");
+        account.setBranch("Main Branch");
         account.setAccountNumber(UUID.randomUUID().toString().substring(0, 12));
 
         Account saved = accountRepository.save(account);
@@ -47,8 +49,8 @@ public class AccountService {
         return new BalanceResponse(account.getAccountNumber(), account.getBalance());
     }
 
-    public List<Account> getAllAccounts() {
-        return accountRepository.findAll();
+    public List<AccountResponse> getAllAccounts() {
+        return accountRepository.getAllAccountDetails();
     }
 
     /** Freeze an account — no transactions allowed while FROZEN. */
