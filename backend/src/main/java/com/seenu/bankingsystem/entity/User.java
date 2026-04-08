@@ -27,7 +27,7 @@ public class User {
 
     private String status;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
     public User() {}

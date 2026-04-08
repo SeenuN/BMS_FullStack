@@ -8,7 +8,27 @@ function Transactions() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
   const [stats, setStats] = useState({ deposits: 0, withdrawals: 0, net: 0 });
+  const [searchTerm, setSearchTerm] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All Types");
+  const [statusFilter, setStatusFilter] = useState("All Status");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
+  const [appliedSearchTerm, setAppliedSearchTerm] = useState("");
+  const [appliedTypeFilter, setAppliedTypeFilter] = useState("All Types");
+  const [appliedStatusFilter, setAppliedStatusFilter] = useState("All Status");
+  const [appliedStartDate, setAppliedStartDate] = useState("");
+  const [appliedEndDate, setAppliedEndDate] = useState("");
   const size = 10;
+
+  const handleSearch = () => {
+    setAppliedSearchTerm(searchTerm);
+    setAppliedTypeFilter(typeFilter);
+    setAppliedStatusFilter(statusFilter);
+    setAppliedStartDate(startDate);
+    setAppliedEndDate(endDate);
+    setPage(1);
+  };
 
   useEffect(() => {
     fetchTransactions(page);
@@ -69,6 +89,43 @@ function Transactions() {
     });
     setStats({ deposits: dep, withdrawals: wit, net: dep - wit });
   };
+
+  const filteredTransactions = transactions.filter(txn => {
+    const matchSearch = appliedSearchTerm === "" || 
+      `TRX-${txn.id}`.toLowerCase().includes(appliedSearchTerm.toLowerCase()) || 
+      (txn.accountId && `ACC-${txn.accountId}`.toLowerCase().includes(appliedSearchTerm.toLowerCase())) ||
+      (txn.accountNumber && txn.accountNumber.toLowerCase().includes(appliedSearchTerm.toLowerCase()));
+      
+    const type = (txn.transactionType || "").toUpperCase();
+    let matchType = true;
+    if (appliedTypeFilter !== "All Types") {
+      if (appliedTypeFilter === "Deposit") matchType = type.includes("DEPOSIT") || type.includes("CREDIT");
+      else if (appliedTypeFilter === "Withdrawal") matchType = type.includes("WITHDRAW");
+      else if (appliedTypeFilter === "Transfer") matchType = type.includes("TRANSFER");
+    }
+
+    let matchStatus = true;
+    if (appliedStatusFilter !== "All Status") {
+      matchStatus = appliedStatusFilter === "Completed";
+    }
+
+    let matchDate = true;
+    if (appliedStartDate || appliedEndDate) {
+      const txnDate = txn.createdAt ? new Date(txn.createdAt) : null;
+      if (txnDate) {
+        if (appliedStartDate) {
+          matchDate = matchDate && txnDate >= new Date(appliedStartDate);
+        }
+        if (appliedEndDate) {
+          const end = new Date(appliedEndDate);
+          end.setHours(23, 59, 59, 999);
+          matchDate = matchDate && txnDate <= end;
+        }
+      }
+    }
+    
+    return matchSearch && matchType && matchStatus && matchDate;
+  });
 
   const getPaginationGroup = () => {
     let p = [];
@@ -132,13 +189,15 @@ function Transactions() {
           <input 
             type="text" 
             placeholder="Search by Transaction ID or Account" 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 pl-9 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
           />
         </div>
         
         <div>
           <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Transaction Type</label>
-          <select className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
             <option>All Types</option>
             <option>Deposit</option>
             <option>Withdrawal</option>
@@ -147,7 +206,7 @@ function Transactions() {
         </div>
         <div>
           <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Status</label>
-          <select className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
             <option>All Status</option>
             <option>Completed</option>
             <option>Pending</option>
@@ -159,19 +218,19 @@ function Transactions() {
             <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">From Date</label>
             <div className="relative">
               <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">📅</span>
-              <input type="text" placeholder="Start Date" className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 pl-8 w-28 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors" />
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 pl-8 w-[130px] focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors" />
             </div>
           </div>
           <div className="relative">
             <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">To Date</label>
             <div className="relative">
                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">📅</span>
-              <input type="text" placeholder="End Date" className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 pl-8 w-28 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors" />
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 pl-8 w-[130px] focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors" />
             </div>
           </div>
         </div>
         <div className="flex items-end gap-2 mt-4 ml-auto">
-          <button className="bg-teal-600 dark:bg-[#19a572] border border-teal-600 dark:border-[#19a572] rounded px-4 py-2 text-white hover:bg-teal-700 dark:hover:bg-emerald-600 transition-colors">Search</button>
+          <button onClick={handleSearch} className="bg-teal-600 dark:bg-[#19a572] border border-teal-600 dark:border-[#19a572] rounded px-4 py-2 text-white hover:bg-teal-700 dark:hover:bg-emerald-600 transition-colors">Search</button>
           <button className="border border-gray-200 dark:border-gray-600 rounded px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-colors">Export CSV</button>
         </div>
       </div>
@@ -192,8 +251,8 @@ function Transactions() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
-            {transactions.length > 0 ? (
-              transactions.map((txn) => {
+            {filteredTransactions.length > 0 ? (
+              filteredTransactions.map((txn) => {
                 const type = (txn.transactionType || "").toUpperCase();
                 const isCredit = type.includes('CREDIT') || type.includes('DEPOSIT');
                 

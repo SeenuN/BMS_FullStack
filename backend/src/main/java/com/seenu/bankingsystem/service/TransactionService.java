@@ -2,6 +2,8 @@ package com.seenu.bankingsystem.service;
 
 import java.util.List;
 import java.util.ArrayList;
+
+import com.seenu.bankingsystem.dto.TransactionResponse;
 import io.github.bucket4j.*;
 import com.seenu.bankingsystem.entity.Account;
 import com.seenu.bankingsystem.entity.Transaction;
@@ -46,6 +48,10 @@ public class TransactionService {
                 .findAccountForUpdate(accountNumber)
                 .orElseThrow(() -> new RuntimeException("Account not found"));
 
+        if (!"ACTIVE".equalsIgnoreCase(account.getStatus())) {
+            return "Account is " + account.getStatus() + ". Transaction not allowed.";
+        }
+
         account.setBalance(account.getBalance().add(amount));
 
         accountRepository.save(account);
@@ -85,6 +91,10 @@ public class TransactionService {
         Account account = accountRepository
                 .findAccountForUpdate(accountNumber)
                 .orElseThrow(() -> new RuntimeException("Account not found"));
+
+        if (!"ACTIVE".equalsIgnoreCase(account.getStatus())) {
+            return "Account is " + account.getStatus() + ". Transaction not allowed.";
+        }
 
         if(account.getBalance().compareTo(amount) < 0){
             return "Insufficient balance";
@@ -162,7 +172,13 @@ public class TransactionService {
         Account receiver = accountRepository.findAccountForUpdate(toAccountNumber)
                 .orElseThrow(() -> new RuntimeException("Receiver account not found"));
 
+        if (!"ACTIVE".equalsIgnoreCase(sender.getStatus())) {
+            return "Sender account is " + sender.getStatus() + ". Transfer not allowed.";
+        }
 
+        if (!"ACTIVE".equalsIgnoreCase(receiver.getStatus())) {
+            return "Receiver account is " + receiver.getStatus() + ". Transfer not allowed.";
+        }
 
         if(amount.compareTo(PER_TRANSACTION_LIMIT) > 0){
             return "Per transaction limit exceeded";
@@ -273,9 +289,9 @@ public class TransactionService {
         return statement;
     }
 
-    public Page<Transaction> getAllTransactions(int page, int size) {
+    public Page<TransactionResponse> getAllTransactions(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        return transactionRepository.findAll(pageable);
+        return transactionRepository.getAllTransactionsWithAccountNumber(pageable);
     }
 
 

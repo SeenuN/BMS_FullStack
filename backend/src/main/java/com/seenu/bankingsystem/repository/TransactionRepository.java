@@ -1,5 +1,6 @@
 package com.seenu.bankingsystem.repository;
 
+import com.seenu.bankingsystem.dto.TransactionResponse;
 import com.seenu.bankingsystem.entity.Transaction;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.math.BigDecimal;
@@ -34,5 +35,21 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             Long accountId,
             Pageable pageable
     );
+
+
+    @Query("""
+    SELECT new com.seenu.bankingsystem.dto.TransactionResponse(
+        t.id,
+        a.accountNumber,
+        t.amount,
+        t.balanceAfter,
+        t.transactionType,
+        t.description,
+        t.createdAt
+    )
+    FROM Transaction t
+    JOIN Account a ON t.accountId = a.id
+""")
+    Page<TransactionResponse> getAllTransactionsWithAccountNumber(Pageable pageable);
 
 }

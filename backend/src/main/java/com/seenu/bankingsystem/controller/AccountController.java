@@ -7,6 +7,8 @@ import com.seenu.bankingsystem.dto.BalanceResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -19,9 +21,11 @@ public class AccountController {
     @PostMapping("/create")
     public Account createAccount(
             @RequestParam Long userId,
-            @RequestParam String accountType){
-
-        return accountService.createAccount(userId, accountType);
+            @RequestParam String accountType,
+            @RequestParam String branch,
+            @RequestParam BigDecimal balance
+    ){
+        return accountService.createAccount(userId, accountType, branch, balance);
     }
 
 
@@ -54,5 +58,16 @@ public class AccountController {
     public Account close(@RequestParam String accountNumber) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         return accountService.closeAccount(accountNumber, username);
+    }
+
+    @PutMapping("/update")
+    public Account update(
+            @RequestParam String accountNumber,
+            @RequestParam(required = false) String accountType,
+            @RequestParam(required = false) String branch,
+            @RequestParam(required = false) String status
+    ) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        return accountService.updateAccount(accountNumber, accountType, branch, status, username);
     }
 }

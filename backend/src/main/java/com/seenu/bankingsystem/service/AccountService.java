@@ -23,13 +23,21 @@ public class AccountService {
     @Autowired
     private AuditLogService auditLogService;
 
-    public Account createAccount(Long userId, String accountType) {
+    public BalanceResponse getBalance(String accountNumber) {
+        Account account = accountRepository
+                .findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new RuntimeException("Account not found"));
+        return new BalanceResponse(account.getAccountNumber(), account.getBalance());
+    }
+
+    public Account createAccount(Long userId, String accountType, String branch, BigDecimal balance) {
+
         Account account = new Account();
         account.setUserId(userId);
         account.setAccountType(accountType);
-        account.setBalance(BigDecimal.ZERO);
+        account.setBalance(balance != null ? balance : BigDecimal.ZERO);  // ✅ safe
         account.setStatus("ACTIVE");
-        account.setBranch("Main Branch");
+        account.setBranch(branch != null ? branch : "Main Branch");       // ✅ safe
         account.setAccountNumber(UUID.randomUUID().toString().substring(0, 12));
 
         Account saved = accountRepository.save(account);
@@ -41,14 +49,6 @@ public class AccountService {
 
         return saved;
     }
-
-    public BalanceResponse getBalance(String accountNumber) {
-        Account account = accountRepository
-                .findByAccountNumber(accountNumber)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
-        return new BalanceResponse(account.getAccountNumber(), account.getBalance());
-    }
-
     public List<AccountResponse> getAllAccounts() {
         return accountRepository.getAllAccountDetails();
     }
@@ -109,6 +109,24 @@ public class AccountService {
 
         auditLogService.log(adminUsername, "ACCOUNT_CLOSE", "ACCOUNT",
                 account.getId(), "Closed account " + accountNumber, "", "SUCCESS");
+
+        return saved;
+    }
+
+    /** Update account details — accountType, branch, status. */
+    public Account updateAccount(String accountNumber, String accountType, String branch, String status, String adminUsername) {
+        Account account = accountRepository
+                .findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new RuntimeException("Account not found"));
+
+        if (accountType != null && !accountType.isBlank()) account.setAccountType(accountType);
+        if (branch != null && !branch.isBlank()) account.setBranch(branch);
+        if (status != null && !status.isBlank()) account.setStatus(status);
+
+        Account saved = accountRepository.save(account);
+
+        auditLogService.log(adminUsername, "ACCOUNT_UPDATE", "ACCOUNT",
+                account.getId(), "Updated account " + accountNumber, "", "SUCCESS");
 
         return saved;
     }

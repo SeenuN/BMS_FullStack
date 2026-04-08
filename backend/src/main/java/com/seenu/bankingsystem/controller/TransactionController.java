@@ -1,6 +1,7 @@
 package com.seenu.bankingsystem.controller;
 
 
+import com.seenu.bankingsystem.dto.TransactionResponse;
 import com.seenu.bankingsystem.entity.Transaction;
 import com.seenu.bankingsystem.dto.StatementResponse;
 import com.seenu.bankingsystem.service.TransactionService;
@@ -61,7 +62,7 @@ public class TransactionController {
 
 
     @GetMapping
-    public Page<Transaction> getAllTransactions(
+    public Page<TransactionResponse> getAllTransactions(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size
     ) {

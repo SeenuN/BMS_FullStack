@@ -16,3 +16,17 @@ export const getTransactions = async (params, role) => {
     return res.data;
   }
 };
+
+export const deposit = async (accountNumber, amount) => {
+  const res = await API.post("/transactions/deposit", null, {
+    params: { accountNumber, amount },
+  });
+  return res.data;
+};
+
+export const withdraw = async (accountNumber, amount) => {
+  const res = await API.post("/transactions/withdraw", null, {
+    params: { accountNumber, amount },
+  });
+  return res.data;
+};

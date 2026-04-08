@@ -5,6 +5,7 @@ import Register from "./pages/register";
 import Dashboard from "./pages/Dashboard";
 
 import Accounts from "./pages/Accounts";
+import CreateAccount from "./pages/CreateAccount";
 import Transactions from "./pages/Transactions";
 import Transfer from "./pages/Transfer";
 import Beneficiaries from "./pages/Beneficiaries";
@@ -37,6 +38,15 @@ function App() {
           element={
             <ProtectedRoute>
               <Accounts />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/create-account"
+          element={
+            <ProtectedRoute>
+              <CreateAccount />
             </ProtectedRoute>
           }
         />
