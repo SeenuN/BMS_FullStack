@@ -1,3 +1,18 @@
+# Node
 node_modules
+frontend/node_modules
+
+# Build files
+frontend/dist
+backend/target
+
+# Environment files
 .env
-dist
+.env.*
+
+# Logs
+*.log
+
+# IDE / Editor
+.idea
+.vscode
