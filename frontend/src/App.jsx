@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Register from "./pages/register";
+import SetupAccount from "./pages/SetupAccount";
+import ForgotPassword from "./pages/ForgotPassword";
 import Dashboard from "./pages/Dashboard";
 
 import Accounts from "./pages/Accounts";
@@ -11,8 +13,10 @@ import Transfer from "./pages/Transfer";
 import Beneficiaries from "./pages/Beneficiaries";
 import Users from "./pages/Users";
 import AuditLogs from "./pages/AuditLogs";
+import SmsAlerts from "./pages/SmsAlerts";
 
 import ProtectedRoute from "./components/ProtectedRoute";
+import ChatbotWidget from "./components/ChatbotWidget";
 
 function App() {
   return (
@@ -22,6 +26,8 @@ function App() {
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/setup-account" element={<SetupAccount />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
 
         {/* 🔐 Protected Routes */}
         <Route
@@ -95,7 +101,19 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/sms-alerts"
+          element={
+            <ProtectedRoute>
+              <SmsAlerts />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
+
+      {/* 💬 AI Chatbot — visible on all pages */}
+      <ChatbotWidget />
     </BrowserRouter>
   );
 }

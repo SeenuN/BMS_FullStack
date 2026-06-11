@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Layout from "../components/Layout";
 import API from "../services/api";
 import { v4 as uuidv4 } from "uuid";
+import { getAllAccounts } from "../services/accountService";
+import { getBeneficiariesByUser } from "../services/beneficiaryService";
 
 function Transfer() {
   const [form, setForm] = useState({
@@ -12,6 +14,42 @@ function Transfer() {
   });
   const [status, setStatus] = useState(null); // null | "loading" | "success" | "error"
   const [message, setMessage] = useState("");
+  const [userAccounts, setUserAccounts] = useState([]);
+  const [beneficiaries, setBeneficiaries] = useState([]);
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const role = localStorage.getItem("role") || sessionStorage.getItem("role");
+        const userStr = localStorage.getItem("user") || sessionStorage.getItem("user");
+        let storedUser = null;
+        try { storedUser = userStr ? JSON.parse(userStr) : null; } catch (e) {}
+
+        if (role === "USER" && storedUser?.name) {
+          const accountsData = await getAllAccounts();
+          let arr = Array.isArray(accountsData) ? accountsData : accountsData?.content || [];
+          arr = arr.filter(a => a.userName === storedUser.name);
+          setUserAccounts(arr);
+
+          if (arr.length > 0) {
+            setForm(f => ({ ...f, fromAccountNumber: arr[0].accountNumber }));
+          }
+
+          if (storedUser.id) {
+            try {
+              const bData = await getBeneficiariesByUser(storedUser.id);
+              setBeneficiaries(Array.isArray(bData) ? bData : []);
+            } catch(e) {
+              console.error("Error loading beneficiaries from API", e);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Error loading transfer data", err);
+      }
+    };
+    loadData();
+  }, []);
 
   const handleChange = (e) =>
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -83,13 +121,28 @@ function Transfer() {
             <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5 uppercase tracking-wider">
               From Account Number
             </label>
-            <input
-              name="fromAccountNumber"
-              value={form.fromAccountNumber}
-              onChange={handleChange}
-              placeholder="e.g. a1b2c3d4e5f6"
-              className="w-full bg-gray-50 dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
-            />
+            {userAccounts.length > 0 ? (
+               <select
+                 name="fromAccountNumber"
+                 value={form.fromAccountNumber}
+                 onChange={handleChange}
+                 className="w-full bg-gray-50 dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
+               >
+                 {userAccounts.map(a => (
+                   <option key={a.accountNumber} value={a.accountNumber}>
+                     {a.accountNumber} (Balance: ₹{a.balance})
+                   </option>
+                 ))}
+               </select>
+            ) : (
+               <input
+                 name="fromAccountNumber"
+                 value={form.fromAccountNumber}
+                 onChange={handleChange}
+                 placeholder="e.g. a1b2c3d4e5f6"
+                 className="w-full bg-gray-50 dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
+               />
+            )}
           </div>
 
           {/* Arrow divider */}
@@ -106,13 +159,29 @@ function Transfer() {
             <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5 uppercase tracking-wider">
               To Account Number
             </label>
-            <input
-              name="toAccountNumber"
-              value={form.toAccountNumber}
-              onChange={handleChange}
-              placeholder="e.g. f6e5d4c3b2a1"
-              className="w-full bg-gray-50 dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
-            />
+            {beneficiaries.length > 0 ? (
+               <select
+                 name="toAccountNumber"
+                 value={form.toAccountNumber}
+                 onChange={handleChange}
+                 className="w-full bg-gray-50 dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
+               >
+                 <option value="" disabled>Select a Beneficiary...</option>
+                 {beneficiaries.map(b => (
+                   <option key={b.id} value={b.accountNumber}>
+                     {b.name} ({b.accountNumber}) - {b.bankName}
+                   </option>
+                 ))}
+               </select>
+            ) : (
+               <input
+                 name="toAccountNumber"
+                 value={form.toAccountNumber}
+                 onChange={handleChange}
+                 placeholder="e.g. f6e5d4c3b2a1"
+                 className="w-full bg-gray-50 dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-sm text-gray-800 dark:text-gray-200 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
+               />
+            )}
           </div>
 
           {/* Amount */}

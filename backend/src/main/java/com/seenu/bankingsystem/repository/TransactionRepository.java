@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     List<Transaction> findByAccountId(Long accountId);
     List<Transaction> findByAccountIdOrderByCreatedAtDesc(Long accountId);
+    void deleteByAccountId(Long accountId);
+
+    // Used by FraudDetectionService — finds all transactions for an account after a given time
+    List<Transaction> findByAccountIdAndCreatedAtAfter(Long accountId, LocalDateTime after);
 
     Optional<Transaction> findByIdempotencyKey(String idempotencyKey);
 
@@ -45,6 +50,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
         t.balanceAfter,
         t.transactionType,
         t.description,
+        COALESCE(t.category, 'OTHERS'),
         t.createdAt
     )
     FROM Transaction t
@@ -52,4 +58,5 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 """)
     Page<TransactionResponse> getAllTransactionsWithAccountNumber(Pageable pageable);
 
+    List<Transaction> findByAccountIdInAndCreatedAtAfter(List<Long> accountIds, LocalDateTime after);
 }

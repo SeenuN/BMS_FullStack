@@ -10,6 +10,9 @@ const ACCOUNT_TYPES = ["SAVINGS", "CURRENT", "FIXED_DEPOSIT", "RECURRING"];
 
 function Accounts() {
   const navigate = useNavigate();
+  const userRole = localStorage.getItem("role") || sessionStorage.getItem("role");
+  const isAdmin = userRole === "ADMIN";
+
   const [accounts, setAccounts] = useState([]);
   const [branches, setBranches] = useState([]); // fetched from DB
   const [page, setPage] = useState(1);
@@ -29,6 +32,7 @@ function Accounts() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [transactionProcessing, setTransactionProcessing] = useState(false);
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, type: "", amount: "" });
 
   // Edit form state
   const [editForm, setEditForm] = useState({
@@ -38,35 +42,31 @@ function Accounts() {
     status: "",
   });
   const [editSaving, setEditSaving] = useState(false);
+  const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
+  const [isFilterBranchOpen, setIsFilterBranchOpen] = useState(false);
 
-  const handleDeposit = async () => {
+  const initiateTransaction = (type) => {
     if (!amount || isNaN(amount) || amount <= 0) return alert("Enter a valid amount");
-    setTransactionProcessing(true);
-    try {
-      const message = await deposit(selectedAccount.accountNumber, amount);
-      alert(message);
-      setAmount("");
-      setIsViewModalOpen(false);
-      fetchAccounts();
-    } catch (err) {
-      alert("Error processing deposit");
-      console.error(err);
-    } finally {
-      setTransactionProcessing(false);
-    }
+    setConfirmModal({ isOpen: true, type, amount });
   };
 
-  const handleWithdraw = async () => {
-    if (!amount || isNaN(amount) || amount <= 0) return alert("Enter a valid amount");
+  const executeTransaction = async () => {
+    const { type, amount: transactionAmount } = confirmModal;
     setTransactionProcessing(true);
     try {
-      const message = await withdraw(selectedAccount.accountNumber, amount);
+      let message;
+      if (type === 'deposit') {
+        message = await deposit(selectedAccount.accountNumber, transactionAmount);
+      } else {
+        message = await withdraw(selectedAccount.accountNumber, transactionAmount);
+      }
       alert(message);
       setAmount("");
+      setConfirmModal({ isOpen: false, type: "", amount: "" });
       setIsViewModalOpen(false);
       fetchAccounts();
     } catch (err) {
-      alert("Error processing withdrawal — maybe insufficient funds.");
+      alert(`Error processing ${type === 'deposit' ? 'deposit' : 'withdrawal'}`);
       console.error(err);
     } finally {
       setTransactionProcessing(false);
@@ -225,7 +225,17 @@ function Accounts() {
   const fetchAccounts = async () => {
     try {
       const data = await getAllAccounts();
-      const accountsArray = Array.isArray(data) ? data : data?.content || [];
+      let accountsArray = Array.isArray(data) ? data : data?.content || [];
+      
+      const role = localStorage.getItem("role") || sessionStorage.getItem("role");
+      const userStr = localStorage.getItem("user") || sessionStorage.getItem("user");
+      let storedUser = null;
+      try { storedUser = userStr ? JSON.parse(userStr) : null; } catch (e) {}
+
+      if (role === "USER" && storedUser?.name) {
+          accountsArray = accountsArray.filter(a => a.userName === storedUser.name);
+      }
+      
       setAccounts(accountsArray);
     } catch (error) {
       console.error("Error fetching accounts:", error);
@@ -291,80 +301,110 @@ function Accounts() {
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white dark:bg-[#182235] p-4 rounded-xl shadow-sm dark:shadow-none border border-gray-100 dark:border-gray-700/50 mb-6 flex flex-wrap items-end gap-4 text-sm text-gray-700 dark:text-gray-300 transition-colors">
-        <div className="flex-1 min-w-[200px] relative">
-          <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Search</label>
-          <span className="absolute left-3 bottom-[9px] text-gray-400">🔍</span>
-          <input
-            type="text"
-            placeholder="Account Number or Customer Name"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="w-full bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 pl-9 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
-          />
-        </div>
+      {isAdmin && (
+        <div className="bg-white dark:bg-[#182235] p-4 rounded-xl shadow-sm dark:shadow-none border border-gray-100 dark:border-gray-700/50 mb-6 flex flex-wrap items-end gap-4 text-sm text-gray-700 dark:text-gray-300 transition-colors">
+          <div className="flex-1 min-w-[200px] relative">
+            <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Search</label>
+            <span className="absolute left-3 bottom-[9px] text-gray-400">🔍</span>
+            <input
+              type="text"
+              placeholder="Account Number or Customer Name"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              className="w-full bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 pl-9 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] transition-colors"
+            />
+          </div>
 
-        <div>
-          <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Account Type</label>
-          <select value={accountTypeFilter} onChange={(e) => setAccountTypeFilter(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
-            <option>All</option>
-            <option value="SAVINGS">Savings</option>
-            <option value="CURRENT">Current</option>
-            <option value="FIXED_DEPOSIT">Fixed Deposit</option>
-            <option value="RECURRING">Recurring</option>
-          </select>
-        </div>
+          <div>
+            <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Account Type</label>
+            <select value={accountTypeFilter} onChange={(e) => setAccountTypeFilter(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
+              <option>All</option>
+              <option value="SAVINGS">Savings</option>
+              <option value="CURRENT">Current</option>
+              <option value="FIXED_DEPOSIT">Fixed Deposit</option>
+              <option value="RECURRING">Recurring</option>
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Status</label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
-            <option>All</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-            <option value="FROZEN">Frozen</option>
-            <option value="DORMANT">Dormant</option>
-            <option value="CLOSED">Closed</option>
-          </select>
-        </div>
+          <div>
+            <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Status</label>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[120px] transition-colors">
+              <option>All</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+              <option value="FROZEN">Frozen</option>
+              <option value="DORMANT">Dormant</option>
+              <option value="CLOSED">Closed</option>
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Branch</label>
-          <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] min-w-[130px] transition-colors">
-            <option value="All Branches">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.branchName}>{b.branchName}</option>
-            ))}
-          </select>
-        </div>
+          <div className="relative">
+            <label className="block text-xs mb-1 text-gray-500 dark:text-gray-400">Branch</label>
+            <div
+              className="bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded p-2 focus:outline-none min-w-[130px] transition-colors cursor-pointer flex justify-between items-center gap-4 text-sm"
+              onClick={() => setIsFilterBranchOpen(!isFilterBranchOpen)}
+            >
+              <span className="truncate max-w-[110px]">{branchFilter}</span>
+              <span className="text-gray-400 text-[10px]">▼</span>
+            </div>
 
-        <div className="flex items-end gap-2">
-          <button
-            onClick={handleSearch}
-            className="bg-teal-600 dark:bg-[#19a572] text-white rounded px-4 py-2 hover:bg-teal-700 dark:hover:bg-emerald-600 transition-colors font-medium"
-          >
-            Search
-          </button>
-          <button
-            onClick={handleClearFilters}
-            className="border border-gray-300 dark:border-gray-600 rounded px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors"
-          >
-            Clear
-          </button>
-          <button
-            onClick={handleExportCSV}
-            className="border border-gray-300 dark:border-gray-600 rounded px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors"
-          >
-            Export CSV
-          </button>
-          <button
-            onClick={() => navigate("/create-account")}
-            className="bg-teal-600 dark:bg-[#19a572] border border-teal-600 dark:border-[#19a572] rounded px-4 py-2 text-white hover:bg-teal-700 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap"
-          >
-            Add New Account
-          </button>
+            {isFilterBranchOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setIsFilterBranchOpen(false)}></div>
+                <div className="absolute z-50 w-56 mt-1 bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl max-h-48 overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent">
+                  <div
+                    className={`px-3 py-2 text-sm cursor-pointer transition-colors border-b border-gray-50 dark:border-gray-700/50 ${
+                      branchFilter === "All Branches" ? "bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 font-medium" : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-white"
+                    }`}
+                    onClick={() => { setBranchFilter("All Branches"); setIsFilterBranchOpen(false); }}
+                  >
+                    All Branches
+                  </div>
+                  {branches.map((b) => (
+                    <div
+                      key={b.id}
+                      className={`px-3 py-2 text-sm cursor-pointer transition-colors border-b border-gray-50 dark:border-gray-700/50 last:border-0 ${
+                        branchFilter === b.branchName ? "bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 font-medium" : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-white"
+                      }`}
+                      onClick={() => { setBranchFilter(b.branchName); setIsFilterBranchOpen(false); }}
+                    >
+                      {b.branchName}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-end gap-2">
+            <button
+              onClick={handleSearch}
+              className="bg-teal-600 dark:bg-[#19a572] text-white rounded px-4 py-2 hover:bg-teal-700 dark:hover:bg-emerald-600 transition-colors font-medium"
+            >
+              Search
+            </button>
+            <button
+              onClick={handleClearFilters}
+              className="border border-gray-300 dark:border-gray-600 rounded px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors"
+            >
+              Clear
+            </button>
+            <button
+              onClick={handleExportCSV}
+              className="border border-gray-300 dark:border-gray-600 rounded px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors"
+            >
+              Export CSV
+            </button>
+            <button
+              onClick={() => navigate("/create-account")}
+              className="bg-teal-600 dark:bg-[#19a572] border border-teal-600 dark:border-[#19a572] rounded px-4 py-2 text-white hover:bg-teal-700 dark:hover:bg-emerald-600 transition-colors whitespace-nowrap"
+            >
+              Add New Account
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Data Table */}
       <div className="bg-white dark:bg-[#182235] rounded-xl shadow-sm dark:shadow-none border border-gray-100 dark:border-gray-700/50 overflow-hidden transition-colors">
@@ -401,10 +441,17 @@ function Accounts() {
                     </span>
                   </td>
                   <td className="py-3 px-4 text-center text-xs text-gray-400">
-                    <button onClick={() => { setSelectedAccount(acc); setIsViewModalOpen(true); }} className="text-gray-500 hover:text-teal-600 dark:hover:text-[#19a572] transition-colors px-1">View</button> |
-                    <button onClick={() => openEditModal(acc)} className="text-gray-500 hover:text-teal-600 dark:hover:text-[#19a572] transition-colors px-1">Edit</button> |
-                    <button onClick={() => handleFreeze(acc)} className="text-gray-500 hover:text-teal-600 dark:hover:text-[#19a572] transition-colors px-1">{acc.status === "ACTIVE" || acc.status === "Active" ? "Freeze" : "Unfreeze"}</button> |
-                    <button onClick={() => handleClose(acc)} className="text-gray-500 hover:text-red-500 transition-colors px-1">Close</button>
+                    {isAdmin && (
+                      <span className="flex items-center justify-center gap-2">
+                        <button onClick={() => { setSelectedAccount(acc); setIsViewModalOpen(true); }} className="text-gray-500 hover:text-teal-600 dark:hover:text-[#19a572] transition-colors px-1">View</button> |
+                        <button onClick={() => openEditModal(acc)} className="text-gray-500 hover:text-teal-600 dark:hover:text-[#19a572] transition-colors px-1">Edit</button> |
+                        <button onClick={() => handleFreeze(acc)} className="text-gray-500 hover:text-teal-600 dark:hover:text-[#19a572] transition-colors px-1">{acc.status === "ACTIVE" || acc.status === "Active" ? "Freeze" : "Unfreeze"}</button> |
+                        <button onClick={() => handleClose(acc)} className="text-gray-500 hover:text-red-500 transition-colors px-1">Close</button>
+                      </span>
+                    )}
+                    {!isAdmin && (
+                      <button onClick={() => openEditModal(acc)} className="text-teal-600 dark:text-[#19a572] hover:text-teal-700 transition-colors px-2 py-1 border border-teal-600 dark:border-[#19a572] rounded">Edit</button>
+                    )}
                   </td>
                 </tr>
               ))
@@ -447,29 +494,91 @@ function Accounts() {
               <button onClick={() => setIsViewModalOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-xl leading-none">✕</button>
             </div>
             <div className="p-5">
-              <div className="mb-4 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg text-sm text-gray-700 dark:text-gray-300">
-                <p><span className="font-semibold">Account No:</span> {selectedAccount.accountNumber}</p>
-                <p><span className="font-semibold">Holder:</span> {selectedAccount.userName}</p>
-                <p><span className="font-semibold">Current Balance:</span> <span className="text-[#19a572] font-bold">₹{selectedAccount.balance?.toLocaleString("en-IN") || 0}</span></p>
-                <p><span className="font-semibold">Status:</span> {selectedAccount.status}</p>
+              <div className="mb-4 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg text-sm text-gray-700 dark:text-gray-300 space-y-2">
+                <div className="flex justify-between items-center">
+                  <p><span className="font-semibold text-gray-900 dark:text-white">Account No:</span> {selectedAccount.accountNumber}</p>
+                  <button 
+                    onClick={() => { navigator.clipboard.writeText(selectedAccount.accountNumber); alert('Account Number Copied!'); }}
+                    className="text-teal-600 dark:text-[#19a572] hover:text-teal-700 text-xs flex items-center gap-1 bg-teal-50 dark:bg-teal-900/20 px-2 py-1 rounded transition-colors"
+                  >
+                    <span>📋</span> Copy
+                  </button>
+                </div>
+                <p><span className="font-semibold text-gray-900 dark:text-white">Holder:</span> {selectedAccount.userName}</p>
+                <p><span className="font-semibold text-gray-900 dark:text-white">Current Balance:</span> <span className="text-[#19a572] font-bold text-lg ml-1">₹{selectedAccount.balance?.toLocaleString("en-IN") || 0}</span></p>
+                <p><span className="font-semibold text-gray-900 dark:text-white">Status:</span> <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white ${getStatusColor(selectedAccount.status)}`}>{selectedAccount.status}</span></p>
               </div>
-              <div className="flex flex-col gap-3">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Enter Amount (₹)</label>
+              <div className="flex flex-col gap-2">
+                <div className="flex justify-between items-end">
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Enter Amount (₹)</label>
+                  <button onClick={() => setAmount("")} className="text-xs text-red-500 hover:text-red-600 transition-colors">Clear</button>
+                </div>
                 <input
                   type="number"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#0f172a] rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] text-gray-700 dark:text-white"
+                  className="w-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#0f172a] rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] text-gray-700 dark:text-white text-lg font-medium tracking-wide"
                   placeholder="e.g. 5000"
                 />
-                <div className="flex gap-3 mt-2">
-                  <button onClick={handleDeposit} disabled={transactionProcessing} className="flex-1 bg-teal-600 dark:bg-[#19a572] text-white py-2 rounded hover:bg-teal-700 transition-colors disabled:opacity-50">
+                
+                {/* Quick Amount Buttons */}
+                <div className="flex gap-2 mt-1">
+                  {[500, 1000, 5000, 10000].map(val => (
+                    <button 
+                      key={val} 
+                      onClick={() => setAmount(val.toString())}
+                      className="flex-1 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 py-1.5 rounded text-xs font-medium transition-colors border border-transparent hover:border-gray-300 dark:hover:border-gray-600"
+                    >
+                      +₹{val.toLocaleString('en-IN')}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex gap-3 mt-4">
+                  <button onClick={() => initiateTransaction('deposit')} disabled={transactionProcessing} className="flex-1 bg-teal-600 dark:bg-[#19a572] text-white py-2 rounded hover:bg-teal-700 transition-colors disabled:opacity-50">
                     Deposit
                   </button>
-                  <button onClick={handleWithdraw} disabled={transactionProcessing} className="flex-1 border border-red-500 text-red-500 py-2 rounded hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50">
+                  <button onClick={() => initiateTransaction('withdraw')} disabled={transactionProcessing} className="flex-1 border border-red-500 text-red-500 py-2 rounded hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50">
                     Withdraw
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Confirmation Modal ─── */}
+      {confirmModal.isOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white dark:bg-[#182235] rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 w-full max-w-sm overflow-hidden">
+            <div className="p-5 border-b border-gray-100 dark:border-gray-700/50 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Confirm Transaction</h3>
+              <button onClick={() => setConfirmModal({ isOpen: false, type: "", amount: "" })} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-xl leading-none">✕</button>
+            </div>
+            <div className="p-5">
+              <p className="text-gray-700 dark:text-gray-300 mb-4">
+                Are you sure you want to {confirmModal.type} <strong>₹{confirmModal.amount}</strong> {confirmModal.type === 'deposit' ? 'to' : 'from'} account <strong>{selectedAccount?.accountNumber}</strong>?
+              </p>
+              <div className="flex gap-3">
+                <button 
+                  onClick={executeTransaction} 
+                  disabled={transactionProcessing} 
+                  className={`flex-1 text-white py-2 rounded transition-colors disabled:opacity-50 font-medium ${
+                    confirmModal.type === 'deposit' 
+                      ? 'bg-teal-600 dark:bg-[#19a572] hover:bg-teal-700' 
+                      : 'bg-red-500 hover:bg-red-600'
+                  }`}
+                >
+                  {transactionProcessing ? "Processing..." : "Confirm"}
+                </button>
+                <button 
+                  onClick={() => setConfirmModal({ isOpen: false, type: "", amount: "" })} 
+                  disabled={transactionProcessing}
+                  className="flex-1 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 py-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                >
+                  Cancel
+                </button>
               </div>
             </div>
           </div>
@@ -505,6 +614,7 @@ function Accounts() {
               </div>
 
               {/* Account Type */}
+              {isAdmin && (
               <div>
                 <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Account Type</label>
                 <select
@@ -517,26 +627,47 @@ function Accounts() {
                   ))}
                 </select>
               </div>
+              )}
 
               {/* Branch */}
-              <div>
+              <div className="relative">
                 <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Branch</label>
-                <select
-                  value={editForm.branch}
-                  onChange={(e) => setEditForm((f) => ({ ...f, branch: e.target.value }))}
-                  className="w-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#0f172a] rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] text-gray-700 dark:text-white text-sm transition-colors"
+                
+                <div 
+                  className="w-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#0f172a] rounded p-2 focus:outline-none focus:border-teal-500 dark:focus:border-[#19a572] text-gray-700 dark:text-white text-sm transition-colors cursor-pointer flex justify-between items-center"
+                  onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
                 >
-                  {branches.length === 0 ? (
-                    <option value="">Loading branches…</option>
-                  ) : (
-                    branches.map((b) => (
-                      <option key={b.id} value={b.branchName}>{b.branchName}</option>
-                    ))
-                  )}
-                </select>
+                  <span>{editForm.branch || "Select Branch"}</span>
+                  <span className="text-gray-400 text-[10px]">▼</span>
+                </div>
+
+                {isBranchDropdownOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsBranchDropdownOpen(false)}></div>
+                    <div className="absolute z-50 w-full mt-1 bg-white dark:bg-[#0f172a] border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl max-h-48 overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-gray-300 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent">
+                      {branches.length === 0 ? (
+                        <div className="p-3 text-sm text-gray-500">Loading branches…</div>
+                      ) : (
+                        branches.map((b) => (
+                          <div 
+                            key={b.id} 
+                            className="px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer text-gray-700 dark:text-white transition-colors border-b border-gray-50 dark:border-gray-700/50 last:border-0"
+                            onClick={() => {
+                              setEditForm((f) => ({ ...f, branch: b.branchName }));
+                              setIsBranchDropdownOpen(false);
+                            }}
+                          >
+                            {b.branchName}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Status */}
+              {isAdmin && (
               <div>
                 <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Status</label>
                 <select
@@ -549,6 +680,7 @@ function Accounts() {
                   ))}
                 </select>
               </div>
+              )}
             </div>
 
             {/* Footer */}

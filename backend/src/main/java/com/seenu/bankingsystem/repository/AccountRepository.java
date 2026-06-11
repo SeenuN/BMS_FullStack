@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByAccountNumber(String accountNumber);
+    Optional<Account> findByUserId(Long userId);
+    List<Account> findAllByUserId(Long userId);
 
     @Query("""
         SELECT new com.seenu.bankingsystem.dto.AccountResponse(
@@ -29,6 +31,22 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
         JOIN User u ON a.userId = u.id
     """)
     List<AccountResponse> getAllAccountDetails();
+
+    @Query("""
+        SELECT new com.seenu.bankingsystem.dto.AccountResponse(
+            a.accountNumber,
+            a.accountType,
+            a.balance,
+            a.status,
+            a.createdAt,
+            u.name,
+            a.branch
+        )
+        FROM Account a
+        JOIN User u ON a.userId = u.id
+        WHERE a.userId = :userId
+    """)
+    List<AccountResponse> getAccountDetailsByUserId(Long userId);
 
     // ✅ Lock for updates (transfer, withdraw)
     @Lock(LockModeType.PESSIMISTIC_WRITE)

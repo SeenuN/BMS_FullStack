@@ -45,8 +45,13 @@ public class Loan {
     public Loan() {}
 
     // Getters & Setters
-    public Long getId() { return id; }
-    public Long getUserId() { return userId; }
+    public Long getId()
+    {
+        return id;
+    }
+    public Long getUserId() {
+        return userId;
+    }
     public void setUserId(Long userId) { this.userId = userId; }
     public Long getAccountId() { return accountId; }
     public void setAccountId(Long accountId) { this.accountId = accountId; }

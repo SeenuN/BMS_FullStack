@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { getUsers } from "../services/userService";
 import { getAllAccounts } from "../services/accountService";
 import { getTransactions } from "../services/transactionService";
 
 function AdminDashboard() {
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     customers: 0,
     accounts: 0,
@@ -13,8 +17,14 @@ function AdminDashboard() {
   
   const [recentTxns, setRecentTxns] = useState([]);
   const [recentUsers, setRecentUsers] = useState([]);
-  const [typeDistribution, setTypeDistribution] = useState({ dep: 33, wit: 33, trans: 34 });
-  const [trendData, setTrendData] = useState([10, 20, 15, 30, 20, 40, 25]);
+  const [typeDistribution, setTypeDistribution] = useState([
+    { name: 'Deposits', value: 33 },
+    { name: 'Withdrawals', value: 33 },
+    { name: 'Transfers', value: 34 }
+  ]);
+  const [trendData, setTrendData] = useState([]);
+  const [fraudAlerts, setFraudAlerts] = useState([]);
+  const [alertsLoading, setAlertsLoading] = useState(true);
   const [recentTxnsPage, setRecentTxnsPage] = useState(1);
   const recentTxnsSize = 5;
   const recentTxnsTotalPages = Math.ceil(recentTxns.length / recentTxnsSize) || 1;
@@ -44,7 +54,7 @@ function AdminDashboard() {
         const [usersData, accountsData, txnsData] = await Promise.all([
            getUsers().catch(() => []),
            getAllAccounts().catch(() => []),
-           getTransactions({ page: 0, size: 50 }, "ADMIN").catch(() => ({}))
+           getTransactions({ page: 0, size: 1000 }, "ADMIN").catch(() => ({}))
         ]);
 
         const uArr = Array.isArray(usersData) ? usersData : (usersData?.content || []);
@@ -68,15 +78,15 @@ function AdminDashboard() {
         tArr.forEach(tx => {
           const type = (tx.transactionType || "").toUpperCase();
           if (type.includes('DEPOSIT')) dep++;
-          else if (type.includes('WITHDRAWAL')) wit++;
+          else if (type.includes('WITHDRAW')) wit++;
           else trans++;
         });
-        const total = Math.max(1, dep + wit + trans);
-        setTypeDistribution({
-          dep: Math.round((dep/total)*100),
-          wit: Math.round((wit/total)*100),
-          trans: Math.round((trans/total)*100)
-        });
+        
+        setTypeDistribution([
+          { name: 'Deposits', value: dep },
+          { name: 'Withdrawals', value: wit },
+          { name: 'Transfers', value: trans }
+        ]);
 
         const trend = Array(7).fill(0);
         const now = new Date();
@@ -88,15 +98,64 @@ function AdminDashboard() {
              }
            }
         });
-        const maxTrend = Math.max(...trend, 1);
-        setTrendData(trend.map(v => Math.max(10, Math.round((v / maxTrend) * 100))));
+        
+        const days = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(now);
+          d.setDate(now.getDate() - i);
+          days.push(d.toLocaleDateString('en-US', { weekday: 'short' }));
+        }
+        
+        const formattedTrend = trend.map((v, i) => ({
+          name: days[i],
+          transactions: v
+        }));
+        setTrendData(formattedTrend);
         
       } catch (err) {
         console.error("Dashboard KPI Error:", err);
       }
     };
     fetchKPIs();
+
+    // Fetch fraud alerts
+    const fetchAlerts = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const res = await axios.get("/api/fraud-alerts/pending", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setFraudAlerts(Array.isArray(res.data) ? res.data : []);
+      } catch (e) {
+        console.error("Failed to load fraud alerts", e);
+      } finally {
+        setAlertsLoading(false);
+      }
+    };
+    fetchAlerts();
   }, []);
+
+  const updateAlertStatus = async (id, status) => {
+    try {
+      const token = localStorage.getItem("token");
+      await axios.put(`/api/fraud-alerts/${id}/status`,
+        { status },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setFraudAlerts(prev => prev.filter(a => a.id !== id));
+    } catch (e) {
+      console.error("Failed to update alert", e);
+    }
+  };
+
+  const alertBadgeStyle = (type) => {
+    const map = {
+      HIGH_AMOUNT:        { bg: "#fef2f2", color: "#b91c1c", darkBg: "rgba(239,68,68,0.15)",  darkColor: "#f87171" },
+      RAPID_TRANSACTIONS: { bg: "#fff7ed", color: "#c2410c", darkBg: "rgba(249,115,22,0.15)", darkColor: "#fb923c" },
+      ODD_HOUR:           { bg: "#eff6ff", color: "#1d4ed8", darkBg: "rgba(59,130,246,0.15)", darkColor: "#60a5fa" },
+    };
+    return map[type] || { bg: "#f3f4f6", color: "#374151", darkBg: "rgba(156,163,175,0.15)", darkColor: "#9ca3af" };
+  };
 
   return (
     <div>
@@ -141,36 +200,45 @@ function AdminDashboard() {
         {/* Transaction Trend */}
         <div className="bg-white dark:bg-[#182235] shadow-sm dark:shadow-none p-5 rounded-xl border border-gray-200 dark:border-gray-700 lg:col-span-2 transition-colors duration-200">
           <h2 className="text-sm text-gray-600 dark:text-gray-300 mb-4 font-medium">Transaction Trend (Last 7 Days)</h2>
-          {/* Placeholder for chart */}
-          <div className="h-48 w-full border-b-2 border-l-2 border-gray-200 dark:border-gray-600 flex items-end relative overflow-hidden">
-            <div className="absolute bottom-0 left-0 w-full h-full opacity-10 dark:opacity-20 bg-gradient-to-t from-teal-500 dark:from-[#19a572] to-transparent"></div>
-            {trendData.map((val, idx) => (
-              <div key={idx} style={{ height: `${val}%` }} className="w-1/6 bg-teal-500 hover:bg-teal-400 dark:bg-[#19a572] dark:hover:bg-emerald-400 mx-1 rounded-t-sm transition-all duration-300"></div>
-            ))}
-          </div>
-          <div className="flex justify-between mt-2 text-xs text-gray-500">
-            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          <div className="h-48 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={trendData}>
+                <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#6b7280' }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ fill: 'transparent' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                <Bar dataKey="transactions" fill="#19a572" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
 
         {/* Transaction Types */}
         <div className="bg-white dark:bg-[#182235] shadow-sm dark:shadow-none p-5 rounded-xl border border-gray-200 dark:border-gray-700 transition-colors duration-200">
           <h2 className="text-sm text-gray-600 dark:text-gray-300 mb-4 font-medium">Transaction Types Distribution</h2>
-          <div className="flex items-center justify-center h-40">
-            <div className="w-32 h-32 rounded-full shadow-inner"
-                 style={{
-                   background: `conic-gradient(
-                     #19a572 0% ${typeDistribution.dep}%, 
-                     #ef4444 ${typeDistribution.dep}% ${typeDistribution.dep + typeDistribution.wit}%, 
-                     #3b82f6 ${typeDistribution.dep + typeDistribution.wit}% 100%
-                   )`
-                 }}>
-            </div>
+          <div className="h-40 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={typeDistribution}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={40}
+                  outerRadius={70}
+                  paddingAngle={5}
+                  dataKey="value"
+                  stroke="none"
+                >
+                  {typeDistribution.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={['#19a572', '#ef4444', '#3b82f6'][index % 3]} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+              </PieChart>
+            </ResponsiveContainer>
           </div>
           <div className="flex justify-center gap-4 mt-2 text-xs font-medium text-gray-600 dark:text-gray-300">
-            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#19a572]"></span> Deposits ({typeDistribution.dep}%)</div>
-            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> Withdrawals ({typeDistribution.wit}%)</div>
-            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Transfers ({typeDistribution.trans}%)</div>
+            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#19a572]"></span> Deposits</div>
+            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> Withdrawals</div>
+            <div className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Transfers</div>
           </div>
         </div>
 
@@ -178,14 +246,14 @@ function AdminDashboard() {
         <div className="bg-white dark:bg-[#182235] shadow-sm dark:shadow-none p-5 rounded-xl border border-gray-200 dark:border-gray-700 transition-colors duration-200">
           <h2 className="text-sm text-gray-600 dark:text-gray-300 mb-4 font-medium">Quick Links</h2>
           <ul className="space-y-4 text-sm">
-            <li className="flex items-center gap-2 cursor-pointer hover:text-teal-600 dark:hover:text-white text-gray-600 dark:text-gray-400 transition-colors">
-              <span className="text-teal-500 dark:text-[#19a572]">➕</span> Add Customer
+            <li onClick={() => navigate('/users')} className="flex items-center gap-2 cursor-pointer hover:text-teal-600 dark:hover:text-white text-gray-600 dark:text-gray-400 transition-colors">
+              <span className="text-teal-500 dark:text-[#19a572]">➕</span> Manage Customers
             </li>
-            <li className="flex items-center gap-2 cursor-pointer hover:text-teal-600 dark:hover:text-white text-gray-600 dark:text-gray-400 transition-colors">
-              <span className="text-blue-500">✅</span> Approve Loan
+            <li onClick={() => navigate('/accounts')} className="flex items-center gap-2 cursor-pointer hover:text-teal-600 dark:hover:text-white text-gray-600 dark:text-gray-400 transition-colors">
+              <span className="text-blue-500">👛</span> View Accounts
             </li>
-            <li className="flex items-center gap-2 cursor-pointer hover:text-teal-600 dark:hover:text-white text-gray-600 dark:text-gray-400 transition-colors">
-              <span className="text-gray-400 dark:text-gray-300">📄</span> Generate Report
+            <li onClick={() => navigate('/audit-logs')} className="flex items-center gap-2 cursor-pointer hover:text-teal-600 dark:hover:text-white text-gray-600 dark:text-gray-400 transition-colors">
+              <span className="text-gray-400 dark:text-gray-300">📄</span> View Audit Logs
             </li>
           </ul>
         </div>
@@ -293,9 +361,71 @@ function AdminDashboard() {
           </div>
         </div>
       </div>
-      
-      
-      {/* Dynamic pie inline styles are computed directly in component above */}
+
+      {/* ── Fraud Alerts Panel ─────────────────────────────────────────── */}
+      <div className="mt-6 bg-white dark:bg-[#182235] shadow-sm dark:shadow-none rounded-xl border border-gray-200 dark:border-gray-700 transition-colors duration-200 overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-700">
+          <div className="flex items-center gap-2">
+            <span className="text-red-500 text-lg">🚨</span>
+            <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-200">Fraud Alerts</h2>
+            {fraudAlerts.length > 0 && (
+              <span className="ml-1 bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400 text-xs font-bold px-2 py-0.5 rounded-full">
+                {fraudAlerts.length} Pending
+              </span>
+            )}
+          </div>
+        </div>
+
+        {alertsLoading ? (
+          <div className="py-10 text-center text-sm text-gray-400">Loading alerts…</div>
+        ) : fraudAlerts.length === 0 ? (
+          <div className="py-10 text-center">
+            <div className="text-3xl mb-2">✅</div>
+            <p className="text-sm text-gray-400 dark:text-gray-500">No pending fraud alerts. All clear!</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
+            {fraudAlerts.map(alert => {
+              const badge = alertBadgeStyle(alert.alertType);
+              return (
+                <div key={alert.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 hover:bg-gray-50 dark:hover:bg-[#1e293b] transition-colors">
+                  <div className="flex items-start gap-3">
+                    <span
+                      className="px-2.5 py-1 rounded-full text-xs font-bold tracking-wide shrink-0 mt-0.5"
+                      style={{ background: badge.darkBg, color: badge.darkColor }}
+                    >
+                      {alert.alertType?.replace(/_/g, " ")}
+                    </span>
+                    <div>
+                      <p className="text-sm text-gray-700 dark:text-gray-300">{alert.description}</p>
+                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                        Account #{alert.accountId} &nbsp;·&nbsp;
+                        {alert.transactionAmount ? `₹${Number(alert.transactionAmount).toLocaleString("en-IN")}` : ""}
+                        &nbsp;·&nbsp;
+                        {alert.createdAt ? new Date(alert.createdAt).toLocaleString() : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      onClick={() => updateAlertStatus(alert.id, "REVIEWED")}
+                      className="px-3 py-1.5 text-xs font-medium rounded-lg border border-teal-400 text-teal-600 dark:text-[#19a572] hover:bg-teal-50 dark:hover:bg-teal-500/10 transition-colors"
+                    >
+                      ✔ Reviewed
+                    </button>
+                    <button
+                      onClick={() => updateAlertStatus(alert.id, "DISMISSED")}
+                      className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    >
+                      ✕ Dismiss
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

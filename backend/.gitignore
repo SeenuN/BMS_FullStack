@@ -13,9 +13,11 @@ target/
 .springBeans
 .sts4-cache
 
+# Env
+.env
+.env.*
 
 
-# Sensitive config
 src/main/resources/application.properties
 
 ### IntelliJ IDEA ###

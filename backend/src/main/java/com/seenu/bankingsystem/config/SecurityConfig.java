@@ -30,7 +30,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/users/register","/api/users/login").permitAll()
+                        .requestMatchers("/api/users/register","/api/users/login", "/api/users/forgot-password", "/api/users/reset-password", "/api/chatbot/**", "/api/accounts/create", "/api/branches").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 //                        .requestMatchers("/api/users/**").hasRole("ADMIN")
 //                        .requestMatchers("/api/transactions/**").hasAnyRole("ADMIN", "USER")

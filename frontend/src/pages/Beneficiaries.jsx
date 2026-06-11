@@ -1,14 +1,13 @@
 import { useState, useEffect } from "react";
 import Layout from "../components/Layout";
+import { getBeneficiariesByUser, addBeneficiary, updateBeneficiary, deleteBeneficiary } from "../services/beneficiaryService";
 
-// NOTE: Beneficiaries are stored in localStorage for now.
-// To make them backend-driven, create a /api/beneficiaries endpoint
-// and a Beneficiary entity (userId, name, accountNumber, bankName, ifscCode).
+// Backend-driven Beneficiaries
 
-const STORAGE_KEY = "beneficiaries";
 
 function Beneficiaries() {
   const [beneficiaries, setBeneficiaries] = useState([]);
+  const [storedUser, setStoredUser] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState(null);
   const [search, setSearch] = useState("");
@@ -21,42 +20,56 @@ function Beneficiaries() {
   });
   const [successMsg, setSuccessMsg] = useState("");
 
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) setBeneficiaries(JSON.parse(stored));
-  }, []);
-
-  const persist = (list) => {
-    setBeneficiaries(list);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  const fetchBeneficiaries = async (uId) => {
+    try {
+      if (!uId) return;
+      const data = await getBeneficiariesByUser(uId);
+      setBeneficiaries(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Failed to load beneficiaries", err);
+    }
   };
+
+  useEffect(() => {
+    const userStr = localStorage.getItem("user");
+    let currentUser = null;
+    try { currentUser = userStr ? JSON.parse(userStr) : null; } catch(e) {}
+    setStoredUser(currentUser);
+
+    if (currentUser?.id) {
+        fetchBeneficiaries(currentUser.id);
+    }
+  }, []);
 
   const handleChange = (e) =>
     setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.name || !form.accountNumber || !form.bankName) {
       alert("Name, Account Number and Bank Name are required.");
       return;
     }
 
-    let updated;
-    if (editId !== null) {
-      updated = beneficiaries.map((b) =>
-        b.id === editId ? { ...b, ...form } : b
-      );
-      setSuccessMsg("Beneficiary updated successfully!");
-    } else {
-      const newBeneficiary = { ...form, id: Date.now() };
-      updated = [...beneficiaries, newBeneficiary];
-      setSuccessMsg("Beneficiary added successfully!");
-    }
+    try {
+      if (editId !== null) {
+        await updateBeneficiary(editId, form);
+        setSuccessMsg("Beneficiary updated successfully!");
+      } else {
+        const payload = { ...form, userId: storedUser?.id };
+        await addBeneficiary(payload);
+        setSuccessMsg("Beneficiary added successfully!");
+      }
 
-    persist(updated);
-    setForm({ name: "", accountNumber: "", bankName: "", ifscCode: "", nickname: "" });
-    setEditId(null);
-    setShowForm(false);
-    setTimeout(() => setSuccessMsg(""), 3000);
+      await fetchBeneficiaries(storedUser?.id);
+      
+      setForm({ name: "", accountNumber: "", bankName: "", ifscCode: "", nickname: "" });
+      setEditId(null);
+      setShowForm(false);
+      setTimeout(() => setSuccessMsg(""), 3000);
+    } catch (err) {
+      console.error(err);
+      alert("Error saving beneficiary.");
+    }
   };
 
   const handleEdit = (b) => {
@@ -65,9 +78,15 @@ function Beneficiaries() {
     setShowForm(true);
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (!window.confirm("Delete this beneficiary?")) return;
-    persist(beneficiaries.filter((b) => b.id !== id));
+    try {
+      await deleteBeneficiary(id);
+      await fetchBeneficiaries(storedUser?.id);
+    } catch (err) {
+      console.error(err);
+      alert("Error deleting beneficiary.");
+    }
   };
 
   const filtered = beneficiaries.filter(

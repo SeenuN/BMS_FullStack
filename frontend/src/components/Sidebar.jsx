@@ -41,11 +41,12 @@ function Sidebar() {
     { path: "/audit-logs", label: "Audit Logs", roles: ["ADMIN"] },
     { path: "/transfer", label: "Transfer", roles: ["USER"] },
     { path: "/beneficiaries", label: "Beneficiaries", roles: ["USER"] },
+    { path: "/sms-alerts", label: "📱 SMS Alerts", roles: ["USER", "ADMIN"] },
   ];
 
   return (
     <div className="fixed top-0 left-0 w-64 h-screen bg-white dark:bg-[#0f172a] border-r border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 flex flex-col justify-between pt-6 pb-4 overflow-y-auto transition-colors duration-200 z-50">
-      
+
       {/* Top Section */}
       <div>
         <h1
@@ -60,16 +61,15 @@ function Sidebar() {
             if (!item.roles.includes(role)) return null;
 
             const isActive = location.pathname.startsWith(item.path);
-            
+
             return (
               <div
                 key={item.path}
                 onClick={() => navigate(item.path)}
-                className={`cursor-pointer py-3 pl-6 mb-1 text-sm font-medium transition-colors border-l-4 ${
-                  isActive
+                className={`cursor-pointer py-3 pl-6 mb-1 text-sm font-medium transition-colors border-l-4 ${isActive
                     ? "border-[#19a572] bg-gray-100 dark:bg-[#1e293b] text-teal-600 dark:text-white"
                     : "border-transparent hover:bg-gray-50 dark:hover:bg-[#1e293b] hover:text-gray-900 dark:hover:text-white"
-                }`}
+                  }`}
               >
                 {item.label}
               </div>
@@ -98,4 +98,4 @@ function Sidebar() {
   );
 }
 
-export default Sidebar;
+export default Sidebar;
